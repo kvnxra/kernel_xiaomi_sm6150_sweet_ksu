@@ -60,7 +60,7 @@ jobs:
           echo "[+] KernelSU-Next drivers symlink ready:"
           ls -la drivers/kernelsu
 
-      - name: Build Kernel Image & DTBO
+      - name: Build Kernel Image
         run: |
           export ARCH=arm64
           export SUBARCH=arm64
@@ -74,7 +74,7 @@ jobs:
           echo "[-] Configuring kernel with pixelos_sweet_defconfig..."
           make O=out ARCH=arm64 pixelos_sweet_defconfig
 
-          echo "[-] Compiling Image.gz-dtb and dtbo.img..."
+          echo "[-] Compiling Image.gz-dtb and dtbs..."
           make -j$(nproc --all) O=out ARCH=arm64 \
             CC="ccache clang" \
             CLANG_TRIPLE=aarch64-linux-gnu- \
@@ -82,7 +82,7 @@ jobs:
             CROSS_COMPILE_ARM32=$TOOLCHAIN_GCC32/bin/arm-none-eabi- \
             LLVM=1 \
             LLVM_IAS=1 \
-            Image.gz-dtb dtbo.img
+            Image.gz-dtb dtbs
 
           ccache -s
 
@@ -95,7 +95,7 @@ jobs:
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git anykernel
           cp anykernel_template/anykernel.sh anykernel/anykernel.sh
           cp out/arch/arm64/boot/Image.gz-dtb anykernel/Image.gz-dtb
-          cp out/arch/arm64/boot/dtbo.img anykernel/dtbo.img
+          cp out/arch/arm64/boot/Image.gz anykernel/Image.gz || true
 
           cd anykernel
           zip -r9 "../$ZIP_NAME" * -x .git README.md *placeholder
@@ -116,4 +116,4 @@ jobs:
             ${{ env.ZIP_PATH }}
             ${{ env.SHA_PATH }}
             out/arch/arm64/boot/Image.gz-dtb
-            out/arch/arm64/boot/dtbo.img
+            out/arch/arm64/boot/Image.gz

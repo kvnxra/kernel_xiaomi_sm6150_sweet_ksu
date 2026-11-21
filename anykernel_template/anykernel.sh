@@ -34,6 +34,3 @@ PATCH_VBMETA_FLAG=auto;
 split_boot;
 flash_boot;
 ## end boot install
-
-# dtbo install
-flash_dtbo;
