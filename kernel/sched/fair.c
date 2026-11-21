@@ -3915,6 +3915,9 @@ static inline void uclamp_reset_ignore_uclamp_max(struct task_struct *p)
 	p->uclamp_req[UCLAMP_MAX].ignore_uclamp_max = 0;
 }
 #else
+static inline unsigned long
+boosted_task_util(struct task_struct *task);
+
 static inline unsigned long uclamp_task_util(struct task_struct *p)
 {
 	return boosted_task_util(p);
