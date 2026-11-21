@@ -72,8 +72,8 @@ jobs:
           ccache -M 5G
           ccache -s
 
-          echo "[-] Configuring kernel with pixelos_sweet_defconfig..."
-          make O=out ARCH=arm64 pixelos_sweet_defconfig
+          echo "[-] Configuring kernel with sweet_defconfig..."
+          make O=out ARCH=arm64 sweet_defconfig
 
           echo "[-] Compiling Image.gz-dtb and dtbo.img..."
           make -j$(nproc --all) O=out ARCH=arm64 \
