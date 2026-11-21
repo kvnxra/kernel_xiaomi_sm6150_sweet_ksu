@@ -6,6 +6,7 @@ on:
     branches:
       - seventeen
       - main
+      - clean-seventeen
 
 jobs:
   build:
