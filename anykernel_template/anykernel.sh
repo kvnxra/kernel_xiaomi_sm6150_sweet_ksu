@@ -33,4 +33,5 @@ PATCH_VBMETA_FLAG=auto;
 # boot install
 split_boot;
 flash_boot;
+flash_generic dtbo;
 ## end boot install

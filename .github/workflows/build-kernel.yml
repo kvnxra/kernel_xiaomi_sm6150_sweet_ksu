@@ -53,8 +53,19 @@ jobs:
         run: |
           if [ ! -d "KernelSU-Next/kernel" ]; then
             echo "[!] Submodule not checked out, cloning KernelSU-Next legacy..."
-            git clone --depth=1 -b legacy https://github.com/KernelSU-Next/KernelSU-Next.git KernelSU-Next
+            git clone -b legacy https://github.com/KernelSU-Next/KernelSU-Next.git KernelSU-Next
           fi
+          git submodule update --init --recursive
+
+          # Ensure tags and commit history are fetched for KernelSU-Next so version calculation is accurate
+          echo "[-] Fetching KernelSU-Next tags and commit history..."
+          git -C KernelSU-Next fetch --unshallow 2>/dev/null || true
+          git -C KernelSU-Next fetch --tags 2>/dev/null || true
+
+          # Align UAPI version with current KernelSU-Next Manager (v3.4.2 expects UAPI 5)
+          echo "[-] Aligning KernelSU-Next UAPI version to 5..."
+          sed -i 's/#define KERNEL_SU_UAPI_VERSION 6/#define KERNEL_SU_UAPI_VERSION 5/' KernelSU-Next/uapi/supercall.h
+
           if [ ! -L "drivers/kernelsu" ] && [ ! -d "drivers/kernelsu" ]; then
             ln -sf ../KernelSU-Next/kernel drivers/kernelsu
           fi
@@ -69,6 +80,8 @@ jobs:
           export KBUILD_BUILD_USER="ci"
           export KBUILD_BUILD_HOST="PixelOS-CI"
           export CCACHE_DIR="$HOME/.ccache"
+          export KSU_VERSION_OVERRIDE=33355
+          export KSU_VERSION_TAG_OVERRIDE="v3.4.2"
           ccache -M 5G
           ccache -s
 
@@ -83,6 +96,8 @@ jobs:
             CROSS_COMPILE_ARM32=$TOOLCHAIN_GCC32/bin/arm-none-eabi- \
             LLVM=1 \
             LLVM_IAS=1 \
+            KSU_VERSION_OVERRIDE=33355 \
+            KSU_VERSION_TAG_OVERRIDE="v3.4.2" \
             Image.gz-dtb dtbo.img
 
           ccache -s

@@ -1,38 +1,31 @@
-From: Antigravity <antigravity@google.com>
-Subject: [PATCH] kernel: add manual hooks for KernelSU-Next (Linux 4.14)
+From 32517810be50cf3391112969387dcbf77c2de5af Mon Sep 17 00:00:00 2001
+From: deadsonkxx <deadsonkxx@gmail.com>
+Date: Sun, 22 Nov 2026 03:55:52 +0500
+Subject: [PATCH] kernel: manual hooks for KernelSU-Next (Linux 4.14)
 
 This patch provides manual hooks for KernelSU-Next legacy when
 compiled with CONFIG_KSU_MANUAL_HOOK=y instead of CONFIG_KSU_KPROBES_HOOK=y.
 
 ---
- drivers/input/input.c | 10 ++++++++++
- fs/exec.c             | 10 ++++++++++
- fs/open.c             |  9 +++++++++
- fs/read_write.c       | 11 +++++++++++
- fs/stat.c             |  8 ++++++++
- kernel/reboot.c       |  8 ++++++++
- 6 files changed, 56 insertions(+)
+ drivers/input/input.c | 7 +++++++
+ fs/exec.c             | 6 ++++++
+ fs/open.c             | 6 ++++++
+ fs/read_write.c       | 9 +++++++++
+ fs/stat.c             | 5 +++++
+ kernel/reboot.c       | 5 +++++
+ 6 files changed, 38 insertions(+)
 
 diff --git a/drivers/input/input.c b/drivers/input/input.c
-index 99fa165..7ba3135 100644
+index 85e9c9649..425d42774 100644
 --- a/drivers/input/input.c
 +++ b/drivers/input/input.c
-@@ -377,6 +377,11 @@ static int input_get_disposition(struct input_dev *dev,
- 	return disposition;
- }
- 
-+#ifdef CONFIG_KSU_MANUAL_HOOK
-+extern bool ksu_input_hook __read_mostly;
-+extern int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code, int *value);
-+#endif
-+
- static void input_handle_event(struct input_dev *dev,
- 			       unsigned int type, unsigned int code, int value)
+@@ -382,6 +382,13 @@ static void input_handle_event(struct input_dev *dev,
  {
-@@ -384,6 +389,11 @@ static void input_handle_event(struct input_dev *dev,
  	int disposition = input_get_disposition(dev, type, code, &value);
  
 +#ifdef CONFIG_KSU_MANUAL_HOOK
++	extern bool ksu_input_hook __read_mostly;
++	extern int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code, int *value);
 +	if (unlikely(ksu_input_hook))
 +		ksu_handle_input_handle_event(&type, &code, &value);
 +#endif
@@ -41,26 +34,16 @@ index 99fa165..7ba3135 100644
  		add_input_randomness(type, code, value);
  
 diff --git a/fs/exec.c b/fs/exec.c
-index a30e018..093c4a2 100644
+index 6388a63a5..b4e24ffd5 100644
 --- a/fs/exec.c
 +++ b/fs/exec.c
-@@ -1711,6 +1711,11 @@ static int exec_binprm(struct linux_binprm *bprm)
- 	return ret;
- }
- 
-+#ifdef CONFIG_KSU_MANUAL_HOOK
-+extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv,
-+			void *envp, int *flags);
-+#endif
-+
- /*
-  * sys_execve() executes a new program.
-  */
-@@ -1724,6 +1729,11 @@ static int __do_execve_file(int fd, struct filename *filename,
+@@ -1738,6 +1738,12 @@ static int __do_execve_file(int fd, struct filename *filename,
  	struct files_struct *displaced;
  	int retval;
  
 +#ifdef CONFIG_KSU_MANUAL_HOOK
++	extern int ksu_handle_execveat(int *fd, struct filename **filename_ptr, void *argv,
++				       void *envp, int *flags);
 +	ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
 +#endif
 +
@@ -68,26 +51,16 @@ index a30e018..093c4a2 100644
  		return PTR_ERR(filename);
  
 diff --git a/fs/open.c b/fs/open.c
-index 28e20d2..71df91a 100644
+index bfa60589b..8125a901a 100644
 --- a/fs/open.c
 +++ b/fs/open.c
-@@ -354,6 +354,10 @@ SYSCALL_DEFINE4(fallocate, int, fd, int, mode, loff_t, offset, loff_t, len)
- 	return error;
- }
- 
-+#ifdef CONFIG_KSU_MANUAL_HOOK
-+extern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
-+			        int *flags);
-+#endif
- 
- /*
-  * access() needs to use the real uid/gid, not the effective uid/gid.
-  * We do this by temporarily clearing all FS-related capabilities and
-@@ -369,6 +373,10 @@ SYSCALL_DEFINE3(faccessat, int, dfd, const char __user *, filename, int, mode)
+@@ -369,6 +369,12 @@ SYSCALL_DEFINE3(faccessat, int, dfd, const char __user *, filename, int, mode)
  	int res;
  	unsigned int lookup_flags = LOOKUP_FOLLOW;
  
 +#ifdef CONFIG_KSU_MANUAL_HOOK
++	extern int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
++				        int *flags);
 +	ksu_handle_faccessat(&dfd, &filename, &mode, NULL);
 +#endif
 +
@@ -95,54 +68,35 @@ index 28e20d2..71df91a 100644
  		return -EINVAL;
  
 diff --git a/fs/read_write.c b/fs/read_write.c
-index 281ba4f..862ba0b 100644
+index 0da6e4f19..40a733ea4 100644
 --- a/fs/read_write.c
 +++ b/fs/read_write.c
-@@ -429,6 +429,12 @@ ssize_t kernel_read(struct file *file, void *buf, size_t count, loff_t *pos)
- }
- EXPORT_SYMBOL(kernel_read);
- 
-+#ifdef CONFIG_KSU_MANUAL_HOOK
-+extern bool ksu_vfs_read_hook __read_mostly;
-+extern int ksu_handle_vfs_read(struct file **file_ptr, char __user **buf_ptr,
-+			size_t *count_ptr, loff_t **pos);
-+#endif
-+
- ssize_t vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos)
- {
- 	ssize_t ret;
-@@ -436,6 +442,11 @@ ssize_t vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos)
- 	if (!(file->f_mode & FMODE_READ))
+@@ -437,6 +437,15 @@ ssize_t vfs_read(struct file *file, char __user *buf, size_t count, loff_t *pos)
  		return -EBADF;
  	if (!(file->f_mode & FMODE_CAN_READ))
+ 		return -EINVAL;
 +
 +#ifdef CONFIG_KSU_MANUAL_HOOK
++	extern bool ksu_vfs_read_hook __read_mostly;
++	extern int ksu_handle_vfs_read(struct file **file_ptr, char __user **buf_ptr,
++				       size_t *count_ptr, loff_t **pos);
 +	if (unlikely(ksu_vfs_read_hook))
 +		ksu_handle_vfs_read(&file, &buf, &count, &pos);
 +#endif
- 
- 		return -EINVAL;
++
+ 	if (unlikely(!access_ok(VERIFY_WRITE, buf, count)))
+ 		return -EFAULT;
  
 diff --git a/fs/stat.c b/fs/stat.c
-index 927d264..00bb43c 100644
+index 0fda4b6b8..77d0a47a6 100644
 --- a/fs/stat.c
 +++ b/fs/stat.c
-@@ -168,6 +168,10 @@ int vfs_statx_fd(unsigned int fd, struct kstat *stat,
- }
- EXPORT_SYMBOL(vfs_statx_fd);
- 
-+#ifdef CONFIG_KSU_MANUAL_HOOK
-+extern int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);
-+#endif
-+
- /**
-  * vfs_statx - Get basic and extra attributes by filename
-  * @dfd: A file descriptor representing the base dir for a relative filename
-@@ -194,6 +198,10 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
+@@ -170,6 +170,11 @@ int vfs_statx(int dfd, const char __user *filename, int flags,
  	int error = -EINVAL;
  	unsigned int lookup_flags = LOOKUP_FOLLOW | LOOKUP_AUTOMOUNT;
  
 +#ifdef CONFIG_KSU_MANUAL_HOOK
++	extern int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags);
 +	ksu_handle_stat(&dfd, &filename, &flags);
 +#endif
 +
@@ -150,10 +104,10 @@ index 927d264..00bb43c 100644
  		       AT_EMPTY_PATH | KSTAT_QUERY_FLAGS)) != 0)
  		return -EINVAL;
 diff --git a/kernel/reboot.c b/kernel/reboot.c
-index 95a560c..0c0f82b 100644
+index 2946ed1d9..d66c576f0 100644
 --- a/kernel/reboot.c
 +++ b/kernel/reboot.c
-@@ -293,6 +293,11 @@ SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,
+@@ -284,6 +284,11 @@ SYSCALL_DEFINE4(reboot, int, magic1, int, magic2, unsigned int, cmd,
  	char buffer[256];
  	int ret = 0;
  
@@ -162,7 +116,7 @@ index 95a560c..0c0f82b 100644
 +	ksu_handle_sys_reboot(magic1, magic2, cmd, &arg);
 +#endif
 +
- 	/* We only trust the init process to reboot the system. */
+ 	/* We only trust the superuser with rebooting the system. */
  	if (!ns_capable(pid_ns->user_ns, CAP_SYS_BOOT))
  		return -EPERM;
 -- 
